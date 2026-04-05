@@ -4,7 +4,7 @@ Small scripts to pick selected CMS events into output ROOT files.
 
 ## Requirements
 
-- CMSSW runtime available (`cmsenv` / `scramv1 runtime -sh`)
+- CMSSW runtime available (`cmsenv`)
 - `voms` proxy for DAS queries
 - `dasgoclient`, `jq`, `condor_submit` (for corresponding scripts)
 
