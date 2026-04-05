@@ -4,18 +4,18 @@ Small scripts to pick selected CMS events into output ROOT files.
 
 ## Requirements
 
-- CMSSW runtime available (`cmsenv`)
+- CMSSW runtime available (`cmsenv` / `scramv1 runtime -sh`)
 - `voms` proxy for DAS queries
 - `dasgoclient`, `jq`, `condor_submit` (for corresponding scripts)
 
 ## Input Layout
 
-Create one folder inside `inputs`, for example `inputs/myNiceEvents`.
+Create one directory inside `inputs`, for example `inputs/myNiceEvents`.
 
-Inside that folder:
+Inside that directory:
 
 1. Event lists named `<category_name>_events_to_pick.txt` (supported recursively at any depth)
-2. Settings file named `<folder_name>_settings.json`
+2. Settings file named `<dir_name>_settings.json`
 
 Example event list content follows format `run:lumi:event` e.g:
     
@@ -39,7 +39,7 @@ Run
 bash find_file_for_given_event.sh inputs/myNiceEvents
 ```
 This builds `*_events_to_pick_with_files.txt` files from plain event lists.
-The script scans recursively under the input folder and writes each output file
+The script scans recursively under the input directory and writes each output file
 next to its source `*_events_to_pick.txt` file.
 
 Once you have done that, you can run the picking locally or submit to Condor:
@@ -55,11 +55,11 @@ bash submit_to_condor.sh inputs/myNiceEvents
 
 Outputs are written to:
 
-`outputs/<input_folder_name>/<relative_subdir>/<category_name>.root`
+`outputs/<input_dir_name>/<relative_subdir>/<category_name>.root`
 
 For flat input layouts, this remains:
 
-`outputs/<input_folder_name>/<category_name>.root`
+`outputs/<input_dir_name>/<category_name>.root`
 
 ### Example layouts
 
