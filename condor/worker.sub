@@ -1,0 +1,32 @@
+universe = vanilla
+# Jobs access the project directly on AFS/CVMFS.
+should_transfer_files = NO
+RequestCpus = 2
+
+output = condor/condor_logs/job_$(Cluster)_$(Process).out
+error  = condor/condor_logs/job_$(Cluster)_$(Process).err
+log    = condor/condor_logs/job_$(Cluster).log
++JobFlavour = "microcentury"
+
+getenv = True
+
+# Project root. Overridden by submit_to_condor.sh.
+project_dir = .
+initialdir = $(project_dir)
+
+# Parent directory containing:
+#   *_events_to_pick_with_files.txt
+# Can be overridden at submit time.
+parent_dir = $(project_dir)/inputs/myNiceEvents
+
+# Manifest listing one relative events file path per line.
+# Paths are relative to parent_dir.
+events_manifest = $(project_dir)/condor/condor_logs/events_manifest_default.txt
+
+# Script executed by each job (one input file per job).
+script = $(project_dir)/condor/worker.sh
+
+executable = /bin/bash
+arguments = $(script) $(parent_dir) $(events_file)
+
+queue events_file from $(events_manifest)
