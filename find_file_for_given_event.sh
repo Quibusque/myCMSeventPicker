@@ -7,8 +7,8 @@ set -u
 
 # Runtime configuration loaded from settings JSON.
 REDIRECTOR=""
-DATASET=""
 INSTANCE=""
+declare -a DATASETS=()
 
 usage() {
     cat <<EOF
@@ -20,7 +20,7 @@ at any depth under the folder.
 Each file must contain one event per line:
     run:lumi:event
 
-The script loads DATASET, INSTANCE, and REDIRECTOR from a JSON file in the
+The script loads DATASET(S), INSTANCE, and REDIRECTOR from a JSON file in the
 input parent folder.
 Expected file name:
     <parent_folder_name>_settings.json
@@ -62,20 +62,28 @@ load_settings() {
         exit 1
     fi
 
-    DATASET=$(jq -r '.DATASET // empty' "$settings_file")
+    mapfile -t DATASETS < <(jq -r '
+        if (.DATASETS? | type) == "array" then .DATASETS[]
+        elif (.DATASET? | type) == "array" then .DATASET[]
+        elif (.DATASET? | type) == "string" then .DATASET
+        else empty
+        end
+    ' "$settings_file")
     INSTANCE=$(jq -r '.INSTANCE // empty' "$settings_file")
     REDIRECTOR=$(jq -r '.REDIRECTOR // empty' "$settings_file")
 
-    if [ -z "$DATASET" ] || [ -z "$INSTANCE" ] || [ -z "$REDIRECTOR" ]; then
-        echo "Error: settings file '$settings_file' must define non-empty DATASET, INSTANCE, and REDIRECTOR."
+    if [ "${#DATASETS[@]}" -eq 0 ] || [ -z "$INSTANCE" ] || [ -z "$REDIRECTOR" ]; then
+        echo "Error: settings file '$settings_file' must define non-empty DATASET/DATASETS, INSTANCE, and REDIRECTOR."
         exit 1
     fi
 }
 
 main() {
     local parent_dir events_file output_file line run lumi event files file full_file found_any
+    local dataset query_succeeded
     local base_name category_name
     local -a event_files
+    declare -A event_files_seen=()
 
     if [ "$#" -ne 1 ]; then
         usage
@@ -128,23 +136,32 @@ main() {
 
             echo "Processing event: $line (run=$run, lumi=$lumi, event=$event)"
 
-            if ! files=$(dasgoclient -query "file dataset=$DATASET run=$run lumi=$lumi instance=$INSTANCE" 2>/dev/null); then
-                echo "Warning: DAS query failed for event $line"
-                continue
-            fi
+            query_succeeded=0
+            for dataset in "${DATASETS[@]}"; do
+                if ! files=$(dasgoclient -query "file dataset=$dataset run=$run lumi=$lumi instance=$INSTANCE" 2>/dev/null); then
+                    echo "Warning: DAS query failed for event $line in dataset $dataset"
+                    continue
+                fi
 
-            if [ -z "$files" ]; then
+                query_succeeded=1
+
+                # Usually one file is expected, but handle multiple matches safely.
+                while IFS= read -r file || [ -n "$file" ]; do
+                    [ -z "$file" ] && continue
+                    full_file="${REDIRECTOR}${file}"
+                    if [ -z "${event_files_seen[$line $full_file]+x}" ]; then
+                        event_files_seen["$line $full_file"]=1
+                        echo "$line $full_file" >> "$output_file"
+                        echo "  Found: $full_file"
+                    fi
+                done <<< "$files"
+            done
+
+            if [ "$query_succeeded" -eq 0 ]; then
+                echo "Warning: all DAS queries failed for event $line"
+            elif ! grep -q "^$line " "$output_file"; then
                 echo "Warning: no files found for event $line"
-                continue
             fi
-
-            # Usually one file is expected, but handle multiple matches safely.
-            while IFS= read -r file || [ -n "$file" ]; do
-                [ -z "$file" ] && continue
-                full_file="${REDIRECTOR}${file}"
-                echo "$line $full_file" >> "$output_file"
-                echo "  Found: $full_file"
-            done <<< "$files"
         done < "$events_file"
 
         echo "Done! Results written to $output_file"

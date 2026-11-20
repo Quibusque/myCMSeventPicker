@@ -1,4 +1,5 @@
 import FWCore.ParameterSet.Config as cms
+import argparse
 import os
 import re
 import sys
@@ -27,7 +28,7 @@ def normalize_file_path(raw_path):
     return f"file:{absolute}"
 
 
-def parse_events_and_files(input_file):
+def parse_events_and_files(input_file, selected_events=None):
     seen_events = set()
     seen_files = set()
     event_ids = []
@@ -59,6 +60,9 @@ def parse_events_and_files(input_file):
                 malformed_lines += 1
                 continue
 
+            if selected_events is not None and event_id not in selected_events:
+                continue
+
             normalized_path = normalize_file_path(raw_file_path)
             if not normalized_path:
                 print(
@@ -81,20 +85,38 @@ def parse_events_and_files(input_file):
     return event_ids, input_files
 
 
-if len(sys.argv) < 3:
-    print(
-        "Usage: cmsRun pickMultipleEvents_cfg.py "
-        "<events_to_pick_with_files.txt> <output_file>"
-    )
-    sys.exit(1)
+argument_parser = argparse.ArgumentParser()
+argument_parser.add_argument("events_file")
+argument_parser.add_argument("output_file")
+argument_parser.add_argument(
+    "--event-group",
+    metavar="EVENTS",
+    help="comma-separated run:lumi:event IDs, optionally enclosed in brackets",
+)
+arguments = argument_parser.parse_args(sys.argv[1:])
 
-events_file = sys.argv[1]
-output_file = sys.argv[2]
+events_file = arguments.events_file
+output_file = arguments.output_file
+
+selected_events = None
+if arguments.event_group is not None:
+    group = arguments.event_group.strip()
+    if group.startswith("[") and group.endswith("]"):
+        group = group[1:-1]
+    group_events = [event_id.strip() for event_id in group.split(",")]
+    if not all(EVENT_PATTERN.fullmatch(event_id) for event_id in group_events):
+        argument_parser.error("--event-group requires comma-separated run:lumi:event IDs")
+    selected_events = set(group_events)
 
 if not os.path.isfile(events_file):
     fail(f"input file not found: {events_file}")
 
-event_ids, input_files_list = parse_events_and_files(events_file)
+event_ids, input_files_list = parse_events_and_files(events_file, selected_events)
+
+if selected_events is not None:
+    missing_events = selected_events.difference(event_ids)
+    if missing_events:
+        fail(f"group events not found in {events_file}: {', '.join(sorted(missing_events))}")
 
 if not event_ids:
     fail(f"no valid events found in {events_file}")
@@ -122,7 +144,7 @@ print(f"Output file: {output_file}")
 process.source = cms.Source(
     "PoolSource",
     fileNames = cms.untracked.vstring(*input_files_list),
-    eventsToProcess = cms.untracked.VEventRange(*event_ids)
+    eventsToProcess = cms.untracked.VEventRange(*event_ids),
 )
 
 process.maxEvents = cms.untracked.PSet(

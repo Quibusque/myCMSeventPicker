@@ -23,6 +23,8 @@ Example event list content follows format `run:lumi:event` e.g:
 
 Example settings file content:
 
+For one sample, use a string:
+
 ```json
 {
   "DATASET": "/A/B/C",
@@ -30,6 +32,20 @@ Example settings file content:
   "REDIRECTOR": "root://cms-xrd-global.cern.ch/"
 }
 ```
+
+For multiple samples, use `DATASETS` as an array. `DATASET` may also be an
+array for compatibility:
+
+```json
+{
+  "DATASETS": ["/A/B/C", "/D/E/F"],
+  "INSTANCE": "prod/global",
+  "REDIRECTOR": "root://cms-xrd-global.cern.ch/"
+}
+```
+
+Each event is queried in every listed sample, and all matching files are
+written to the corresponding `*_events_to_pick_with_files.txt` file.
 
 ## Quickstart
 
@@ -60,6 +76,38 @@ Outputs are written to:
 For flat input layouts, this remains:
 
 `outputs/<input_dir_name>/<category_name>.root`
+
+### Separate event groups (local picking)
+
+To keep events from incompatible input schemas in separate ROOT files, repeat
+`--event-group` with a quoted comma-separated list of `run:lumi:event` IDs.
+Surrounding brackets are optional:
+
+```bash
+bash run_pick_multipleEvents_all.sh inputs/selected_same_sign_events_HYB_analysis_AOD \
+  --event-group '[357479:223:389145956]' \
+  --event-group '[370497:587:1282429370]' \
+  --event-group '[382799:570:1224208597]' \
+  --event-group '[385728:6:11432824,385168:1355:3045527084]'
+```
+
+Each group runs in a separate `cmsRun` process and writes
+`<category_name>_group_1.root`, `<category_name>_group_2.root`, etc., in the usual
+output directory. Only the listed events and their associated input files are
+read; events not included in a group are not picked. All branches are retained.
+Files associated with events in the same group must still have compatible schemas.
+
+The same groups are applied to every category file under the input directory.
+Each group event must be present in each category's resolved event list; a missing
+event fails that job. Without `--event-group`, the original single-output behavior
+is unchanged, except that no branch-drop rules are applied.
+
+For a single group, the config also accepts the option directly:
+
+```bash
+cmsRun pickMultipleEvents_cfg.py events_to_pick_with_files.txt group.root \
+  --event-group '[357479:223:389145956]'
+```
 
 ### Example layouts
 
