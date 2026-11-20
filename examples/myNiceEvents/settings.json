@@ -1,0 +1,5 @@
+{
+  "DATASETS": ["/Cosmics/fernance-CosmicPPreco-CosmicDTLocalReco_Run2024I-v1-d1be0e758b47e23c96aac43a75ad61b6/USER"],
+  "INSTANCE": "prod/phys03",
+  "REDIRECTOR_PREFERENCE": "EU"
+}
