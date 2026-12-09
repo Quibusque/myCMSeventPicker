@@ -1,2 +1,5 @@
-inputs/**
+# Inputs and outputs are personal, except inputs/example (a working example).
+inputs/*
+!inputs/example/
+inputs/example/**/events_to_pick_with_files.txt
 outputs/**
